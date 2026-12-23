@@ -1,0 +1,1050 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI Crop Advisory Chat</title>
+    <style>
+        :root {
+            --bg: #050816;
+            --bg-elevated: #0b1020;
+            --bg-input: #111827;
+            --accent: #22c55e;
+            --accent-soft: rgba(34, 197, 94, 0.08);
+            --accent-border: rgba(34, 197, 94, 0.4);
+            --text: #f9fafb;
+            --text-muted: #9ca3af;
+            --border-subtle: rgba(148, 163, 184, 0.3);
+            --danger: #ef4444;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text",
+                "Segoe UI", sans-serif;
+            background: radial-gradient(circle at top, #1e293b 0, #020617 52%);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .app-shell {
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        .app-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.35);
+            backdrop-filter: blur(18px);
+            background: linear-gradient(
+                to right,
+                rgba(15, 23, 42, 0.98),
+                rgba(15, 23, 42, 0.96)
+            );
+            position: sticky;
+            top: 0;
+            z-index: 20;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .brand-icon {
+            width: 30px;
+            height: 30px;
+            border-radius: 12px;
+            background: conic-gradient(
+                from 210deg,
+                #22c55e,
+                #4ade80,
+                #a3e635,
+                #22c55e
+            );
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 28px rgba(74, 222, 128, 0.8);
+        }
+
+        .brand-icon-inner {
+            width: 20px;
+            height: 20px;
+            border-radius: 9px;
+            background: #020617;
+        }
+
+        .brand-text-main {
+            font-weight: 600;
+            letter-spacing: 0.02em;
+        }
+
+        .brand-text-sub {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .header-pill {
+            padding: 6px 12px;
+            border-radius: 999px;
+            border: 1px solid rgba(148, 163, 184, 0.6);
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-muted);
+        }
+
+        .layout {
+            display: grid;
+            grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
+            gap: 16px;
+            padding: 16px 18px 18px;
+            flex: 1;
+        }
+
+        @media (max-width: 900px) {
+            .layout {
+                grid-template-columns: minmax(0, 1fr);
+            }
+        }
+
+        .panel {
+            background: radial-gradient(circle at top left, #111827 0, #020617 52%);
+            border-radius: 20px;
+            border: 1px solid rgba(148, 163, 184, 0.45);
+            box-shadow:
+                0 24px 60px rgba(15, 23, 42, 0.9),
+                0 0 0 1px rgba(15, 23, 42, 0.9) inset;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .panel::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background:
+                radial-gradient(circle at 0 0, rgba(34, 197, 94, 0.2), transparent 55%),
+                radial-gradient(circle at 100% 0, rgba(59, 130, 246, 0.18), transparent 55%);
+            opacity: 0.4;
+            pointer-events: none;
+        }
+
+        .panel-inner {
+            position: relative;
+            padding: 16px 16px 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            height: 100%;
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .panel-title {
+            font-size: 15px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .panel-badge {
+            font-size: 11px;
+            padding: 3px 8px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.9);
+            border: 1px solid rgba(148, 163, 184, 0.6);
+            color: var(--text-muted);
+        }
+
+        .panel-subtitle {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .tag-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .tag {
+            padding: 4px 10px;
+            border-radius: 999px;
+            border: 1px solid rgba(148, 163, 184, 0.5);
+            font-size: 11px;
+            color: var(--text-muted);
+            background: rgba(15, 23, 42, 0.8);
+        }
+
+        .tag.accent {
+            border-color: var(--accent-border);
+            background: var(--accent-soft);
+            color: #bbf7d0;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            margin-bottom: 10px;
+        }
+
+        label {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        input[type="file"],
+        input[type="text"],
+        select,
+        textarea {
+            width: 100%;
+            padding: 9px 11px;
+            border-radius: 10px;
+            border: 1px solid rgba(148, 163, 184, 0.7);
+            background: rgba(15, 23, 42, 0.92);
+            color: var(--text);
+            font-size: 13px;
+            outline: none;
+            transition: border-color 0.14s ease, box-shadow 0.14s ease,
+                background-color 0.16s ease;
+        }
+
+        input[type="file"] {
+            padding: 7px 8px;
+        }
+
+        input::placeholder,
+        textarea::placeholder {
+            color: rgba(148, 163, 184, 0.9);
+        }
+
+        input:focus,
+        select:focus,
+        textarea:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.7);
+        }
+
+        select {
+            appearance: none;
+            -webkit-appearance: none;
+            background-image: linear-gradient(45deg, transparent 50%, #9ca3af 50%),
+                linear-gradient(135deg, #9ca3af 50%, transparent 50%);
+            background-position:
+                calc(100% - 14px) 50%,
+                calc(100% - 9px) 50%;
+            background-size:
+                5px 5px,
+                5px 5px;
+            background-repeat: no-repeat;
+        }
+
+        button {
+            border: none;
+            cursor: pointer;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            border-radius: 999px;
+            padding: 7px 14px;
+            font-size: 13px;
+            font-weight: 500;
+            letter-spacing: 0.02em;
+            transition: transform 0.1s ease, box-shadow 0.12s ease,
+                background-color 0.12s ease, opacity 0.12s ease;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #22c55e, #4ade80);
+            color: #022c22;
+            box-shadow:
+                0 14px 30px rgba(34, 197, 94, 0.4),
+                0 0 0 1px rgba(21, 128, 61, 0.6);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-0.5px);
+            box-shadow:
+                0 18px 40px rgba(34, 197, 94, 0.55),
+                0 0 0 1px rgba(21, 128, 61, 0.7);
+        }
+
+        .btn-primary:active {
+            transform: translateY(0.5px) scale(0.99);
+            box-shadow:
+                0 10px 22px rgba(22, 163, 74, 0.55),
+                0 0 0 1px rgba(21, 128, 61, 0.7);
+        }
+
+        .btn-ghost {
+            background: rgba(15, 23, 42, 0.9);
+            color: var(--text-muted);
+            border-radius: 999px;
+            border: 1px solid rgba(148, 163, 184, 0.7);
+            padding: 5px 11px;
+            font-size: 11px;
+        }
+
+        .btn-ghost:hover {
+            background: rgba(15, 23, 42, 1);
+            color: #e5e7eb;
+        }
+
+        .btn-ghost.danger {
+            border-color: rgba(248, 113, 113, 0.7);
+            color: #fecaca;
+        }
+
+        .btn-ghost.danger:hover {
+            background: rgba(127, 29, 29, 0.8);
+        }
+
+        .advisory-output {
+            margin-top: 10px;
+            padding: 10px 11px;
+            border-radius: 12px;
+            background: radial-gradient(
+                circle at top left,
+                rgba(34, 197, 94, 0.2),
+                rgba(15, 23, 42, 0.98)
+            );
+            border: 1px solid rgba(34, 197, 94, 0.4);
+            font-size: 13px;
+        }
+
+        .advisory-title {
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .advisory-text {
+            white-space: pre-wrap;
+            color: #e5e7eb;
+        }
+
+        /* Chat */
+        .chat-container {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            min-height: 420px;
+        }
+
+        .chat-messages-wrap {
+            flex: 1;
+            min-height: 0;
+            position: relative;
+        }
+
+        .chat-messages {
+            position: absolute;
+            inset: 0;
+            padding: 6px 4px 4px;
+            overflow-y: auto;
+            scroll-behavior: smooth;
+        }
+
+        .chat-empty {
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 13px;
+            padding: 24px 12px;
+        }
+
+        .chat-empty-inner {
+            max-width: 360px;
+        }
+
+        .chat-empty-title {
+            font-size: 14px;
+            font-weight: 500;
+            margin-bottom: 6px;
+        }
+
+        .chat-empty-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .chat-suggest {
+            padding: 8px 9px;
+            border-radius: 12px;
+            background: rgba(15, 23, 42, 0.95);
+            border: 1px solid rgba(148, 163, 184, 0.5);
+            font-size: 12px;
+            text-align: left;
+            cursor: pointer;
+            color: #e5e7eb;
+            transition: background-color 0.12s ease, border-color 0.12s ease,
+                transform 0.08s ease, box-shadow 0.1s ease;
+        }
+
+        .chat-suggest:hover {
+            background: rgba(15, 23, 42, 0.99);
+            border-color: rgba(34, 197, 94, 0.6);
+            transform: translateY(-0.5px);
+            box-shadow: 0 12px 26px rgba(15, 23, 42, 0.8);
+        }
+
+        .chat-message-row {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .chat-message-row.user {
+            justify-content: flex-end;
+        }
+
+        .chat-avatar {
+            width: 26px;
+            height: 26px;
+            border-radius: 999px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            font-size: 13px;
+        }
+
+        .chat-avatar.user {
+            background: radial-gradient(circle at top left, #4ade80, #15803d);
+            color: #ecfdf5;
+        }
+
+        .chat-avatar.assistant {
+            background: radial-gradient(circle at top left, #0ea5e9, #1d4ed8);
+            color: #e0f2fe;
+        }
+
+        .chat-bubble {
+            max-width: min(88%, 740px);
+            padding: 9px 11px;
+            border-radius: 16px;
+            font-size: 13px;
+            line-height: 1.45;
+            position: relative;
+            white-space: pre-wrap;
+        }
+
+        .chat-bubble.user {
+            background: linear-gradient(135deg, #22c55e, #4ade80);
+            color: #052e16;
+            border-bottom-right-radius: 4px;
+        }
+
+        .chat-bubble.assistant {
+            background: rgba(15, 23, 42, 0.98);
+            border: 1px solid rgba(148, 163, 184, 0.65);
+            border-bottom-left-radius: 4px;
+            color: #e5e7eb;
+        }
+
+        .chat-meta {
+            font-size: 10px;
+            color: var(--text-muted);
+            margin-top: 3px;
+        }
+
+        .chat-input-wrap {
+            margin-top: 10px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.98);
+            border: 1px solid rgba(148, 163, 184, 0.7);
+            padding: 6px 6px 6px 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .chat-input-wrap:focus-within {
+            border-color: var(--accent);
+            box-shadow:
+                0 0 0 1px rgba(34, 197, 94, 0.65),
+                0 16px 34px rgba(15, 23, 42, 1);
+        }
+
+        .chat-input {
+            flex: 1;
+            border: none;
+            outline: none;
+            background: transparent;
+            color: var(--text);
+            font-size: 13px;
+            padding: 6px 0;
+        }
+
+        .chat-input::placeholder {
+            color: rgba(148, 163, 184, 0.9);
+        }
+
+        .chat-tools {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .icon-btn {
+            width: 28px;
+            height: 28px;
+            border-radius: 999px;
+            border: 1px solid rgba(148, 163, 184, 0.65);
+            background: rgba(15, 23, 42, 0.96);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-muted);
+            font-size: 14px;
+            cursor: pointer;
+            transition: background-color 0.12s ease, border-color 0.12s ease,
+                transform 0.08s ease;
+        }
+
+        .icon-btn:hover {
+            background: rgba(15, 23, 42, 1);
+            border-color: rgba(34, 197, 94, 0.7);
+            color: #bbf7d0;
+            transform: translateY(-0.5px);
+        }
+
+        .icon-btn input[type="file"] {
+            display: none;
+        }
+
+        .send-btn {
+            width: 30px;
+            height: 30px;
+            border-radius: 999px;
+            border: none;
+            background: linear-gradient(135deg, #22c55e, #4ade80);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #052e16;
+            cursor: pointer;
+            font-size: 15px;
+            box-shadow:
+                0 12px 26px rgba(34, 197, 94, 0.6),
+                0 0 0 1px rgba(21, 128, 61, 0.75);
+            transition: transform 0.08s ease, box-shadow 0.12s ease,
+                opacity 0.12s ease;
+        }
+
+        .send-btn:disabled {
+            opacity: 0.6;
+            cursor: default;
+            box-shadow: 0 0 0 1px rgba(55, 65, 81, 0.8);
+        }
+
+        .send-btn:not(:disabled):hover {
+            transform: translateY(-0.5px);
+            box-shadow:
+                0 16px 34px rgba(34, 197, 94, 0.7),
+                0 0 0 1px rgba(21, 128, 61, 0.85);
+        }
+
+        .send-btn:not(:disabled):active {
+            transform: translateY(0.5px) scale(0.98);
+        }
+
+        .pill {
+            font-size: 11px;
+            padding: 3px 8px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.9);
+            border: 1px solid rgba(148, 163, 184, 0.6);
+            color: var(--text-muted);
+        }
+
+        .status-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .status-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 999px;
+            background: var(--accent);
+            box-shadow: 0 0 12px rgba(34, 197, 94, 0.9);
+            margin-right: 6px;
+        }
+
+        .status-text {
+            display: flex;
+            align-items: center;
+            gap: 2px;
+        }
+
+        .typing-indicator {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+        }
+
+        .typing-dot {
+            width: 4px;
+            height: 4px;
+            border-radius: 999px;
+            background: rgba(148, 163, 184, 0.9);
+            animation: bounce 1.2s infinite ease-in-out;
+        }
+
+        .typing-dot:nth-child(2) {
+            animation-delay: 0.15s;
+        }
+
+        .typing-dot:nth-child(3) {
+            animation-delay: 0.3s;
+        }
+
+        @keyframes bounce {
+            0%,
+            80%,
+            100% {
+                transform: translateY(0);
+                opacity: 0.3;
+            }
+            40% {
+                transform: translateY(-2px);
+                opacity: 1;
+            }
+        }
+
+        .error-text {
+            color: #fecaca;
+        }
+
+        .footer {
+            padding: 4px 18px 10px;
+            font-size: 11px;
+            color: var(--text-muted);
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="app-shell">
+        <header class="app-header">
+            <div class="brand">
+                <div class="brand-icon">
+                    <div class="brand-icon-inner"></div>
+                </div>
+                <div>
+                    <div class="brand-text-main">Crop Advisory AI</div>
+                    <div class="brand-text-sub">Chat-style agronomy assistant</div>
+                </div>
+            </div>
+            <div class="header-pill">
+                Powered by soil model, weather &amp; LLMs
+            </div>
+        </header>
+
+        <main class="layout">
+            <!-- Left: Soil advisory -->
+            <section class="panel">
+                <div class="panel-inner">
+                    <div class="panel-header">
+                        <div>
+                            <div class="panel-title">
+                                Field Snapshot
+                                <span class="panel-badge">Soil &amp; weather–aware</span>
+                            </div>
+                            <div class="panel-subtitle">
+                                Upload a soil image with season and location to get a tailored crop plan.
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="tag-row">
+                        <span class="tag accent">Soil classification</span>
+                        <span class="tag">Weather-aware advice</span>
+                        <span class="tag">Recommended crops</span>
+                    </div>
+
+                    <form method="POST" enctype="multipart/form-data">
+                        <div class="form-group">
+                            <label for="soil_image">Soil image</label>
+                            <input type="file" id="soil_image" name="soil_image" accept="image/*" required />
+                        </div>
+
+                        <div class="form-group">
+                            <label for="season">Season</label>
+                            <select id="season" name="season">
+                                <option {% if season=='Kharif' %}selected{% endif %}>Kharif</option>
+                                <option {% if season=='Rabi' %}selected{% endif %}>Rabi</option>
+                                <option {% if season=='Zaid' %}selected{% endif %}>Zaid</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="location">Location (city)</label>
+                            <input
+                                type="text"
+                                id="location"
+                                name="location"
+                                value="{{ location }}"
+                                placeholder="e.g. Pune, Maharashtra"
+                                required
+                            />
+                        </div>
+
+                        <div
+                            style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;"
+                        >
+                            <button type="submit" class="btn btn-primary">
+                                <span>Generate soil-based advisory</span>
+                            </button>
+                            {% if soil %}
+                            <span class="pill">
+                                Detected: <strong>{{ soil }}</strong>
+                            </span>
+                            {% endif %}
+                        </div>
+                    </form>
+
+                    {% if soil %}
+                    <div class="advisory-output">
+                        <div class="advisory-title">AI advisory for {{ location or 'your field' }}</div>
+                        <div class="advisory-text">{{ advice }}</div>
+                    </div>
+                    {% else %}
+                    <div class="advisory-output" style="border-style:dashed;opacity:0.9;">
+                        <div class="advisory-title">No soil upload yet</div>
+                        <div class="advisory-text">
+                            Capture a clear photo of the soil surface, select the season and city, and I'll analyze
+                            the soil type and suggest crops, irrigation and management tips tuned to your conditions.
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </section>
+
+            <!-- Right: Chat interface -->
+            <section class="panel">
+                <div class="panel-inner chat-container">
+                    <div class="panel-header">
+                        <div>
+                            <div class="panel-title">
+                                Chat with your agronomy copilot
+                            </div>
+                            <div class="panel-subtitle">
+                                Ask anything about crops, soil, pests, irrigation or sustainable practices.
+                            </div>
+                        </div>
+                        <form action="/clear" method="get" style="margin:0;">
+                            <button type="submit" class="btn-ghost danger">Clear chat</button>
+                        </form>
+                    </div>
+
+                    <div class="chat-messages-wrap">
+                        <div id="chatMessages" class="chat-messages">
+                            {% if conversation_history and conversation_history|length > 0 %}
+                                {% for msg in conversation_history %}
+                                    <div class="chat-message-row {% if msg.role == 'user' %}user{% else %}assistant{% endif %}">
+                                        {% if msg.role == 'assistant' %}
+                                        <div class="chat-avatar assistant">AI</div>
+                                        {% endif %}
+
+                                        <div>
+                                            <div
+                                                class="chat-bubble {% if msg.role == 'user' %}user{% else %}assistant{% endif %}"
+                                            >
+                                                {{ msg.content }}
+                                            </div>
+                                            <div class="chat-meta">
+                                                {{ msg.timestamp|default('') }}
+                                            </div>
+                                        </div>
+
+                                        {% if msg.role == 'user' %}
+                                        <div class="chat-avatar user">You</div>
+                                        {% endif %}
+                                    </div>
+                                {% endfor %}
+                            {% else %}
+                                <div class="chat-empty">
+                                    <div class="chat-empty-inner">
+                                        <div class="chat-empty-title">
+                                            Start a conversation about your field
+                                        </div>
+                                        <div>
+                                            Ask follow‑up questions, share context, or upload a crop/soil image for agriculture.
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="status-row" style="margin-top:6px;">
+                        <div class="status-text">
+                            <span class="status-dot"></span>
+                            <span id="statusLabel">Ready</span>
+                        </div>
+                        <div>
+                            <span class="pill">Session memory: recent chat only</span>
+                        </div>
+                    </div>
+
+                    <div class="chat-input-wrap" style="margin-top:8px;">
+                        <input
+                            id="chatInput"
+                            class="chat-input"
+                            type="text"
+                            placeholder="Ask a question about crops, soil, pests, irrigation, climate risk..."
+                            autocomplete="off"
+                        />
+
+                        <div class="chat-tools">
+                            <label class="icon-btn" title="Attach image">
+                                📷
+                                <input id="chatImage" type="file" accept="image/*" />
+                            </label>
+                            <button id="sendBtn" class="send-btn" type="button">
+                                ➤
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <footer class="footer">
+            This is a demo assistant. Always validate critical farming decisions with local agronomy experts and
+            field trials.
+        </footer>
+    </div>
+
+    <script>
+        (function () {
+            const chatMessages = document.getElementById("chatMessages");
+            const chatInput = document.getElementById("chatInput");
+            const chatImage = document.getElementById("chatImage");
+            const sendBtn = document.getElementById("sendBtn");
+            const statusLabel = document.getElementById("statusLabel");
+
+            let pendingImageBase64 = null;
+            let isSending = false;
+
+            function scrollToBottom() {
+                if (!chatMessages) return;
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+            }
+
+            function formatNow() {
+                const d = new Date();
+                const pad = (n) => String(n).padStart(2, "0");
+                return (
+                    d.getFullYear() +
+                    "-" +
+                    pad(d.getMonth() + 1) +
+                    "-" +
+                    pad(d.getDate()) +
+                    " " +
+                    pad(d.getHours()) +
+                    ":" +
+                    pad(d.getMinutes()) +
+                    ":" +
+                    pad(d.getSeconds())
+                );
+            }
+
+            function appendMessage(role, content, timestamp) {
+                const emptyState = chatMessages.querySelector(".chat-empty");
+                if (emptyState) {
+                    emptyState.remove();
+                }
+
+                const row = document.createElement("div");
+                row.className =
+                    "chat-message-row " + (role === "user" ? "user" : "assistant");
+
+                const bubble = document.createElement("div");
+                bubble.className =
+                    "chat-bubble " + (role === "user" ? "user" : "assistant");
+                bubble.textContent = content;
+
+                const meta = document.createElement("div");
+                meta.className = "chat-meta";
+                meta.textContent = timestamp || formatNow();
+
+                const avatar = document.createElement("div");
+                avatar.className =
+                    "chat-avatar " + (role === "user" ? "user" : "assistant");
+                avatar.textContent = role === "user" ? "You" : "AI";
+
+                const contentWrap = document.createElement("div");
+                contentWrap.appendChild(bubble);
+                contentWrap.appendChild(meta);
+
+                if (role === "assistant") {
+                    row.appendChild(avatar);
+                    row.appendChild(contentWrap);
+                } else {
+                    row.appendChild(contentWrap);
+                    row.appendChild(avatar);
+                }
+
+                chatMessages.appendChild(row);
+                scrollToBottom();
+            }
+
+            function setStatus(text, isError) {
+                if (!statusLabel) return;
+                statusLabel.textContent = text;
+                statusLabel.classList.toggle("error-text", !!isError);
+            }
+
+            function setSendingState(sending) {
+                isSending = sending;
+                sendBtn.disabled = sending;
+                if (sending) {
+                    setStatus("Thinking…", false);
+                } else {
+                    setStatus("Ready", false);
+                }
+            }
+
+            chatImage &&
+                chatImage.addEventListener("change", (e) => {
+                    const file = e.target.files && e.target.files[0];
+                    if (!file) {
+                        pendingImageBase64 = null;
+                        return;
+                    }
+
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                        const result = reader.result;
+                        if (typeof result === "string") {
+                            const base64 = result.split(",")[1] || result;
+                            pendingImageBase64 = base64;
+                            setStatus("Image attached. Ask a question about it.", false);
+                        }
+                    };
+                    reader.onerror = () => {
+                        pendingImageBase64 = null;
+                        setStatus("Could not read image file.", true);
+                    };
+                    reader.readAsDataURL(file);
+                });
+
+            async function sendMessage() {
+                const text = (chatInput.value || "").trim();
+                if (!text || isSending) return;
+
+                appendMessage("user", text);
+                setSendingState(true);
+
+                const thisImage = pendingImageBase64;
+                // reset image for next message, but keep file input UI state
+                pendingImageBase64 = null;
+
+                try {
+                    const res = await fetch("/ask", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                        },
+                        body: JSON.stringify({
+                            question: text,
+                            image: thisImage || undefined,
+                        }),
+                    });
+
+                    if (!res.ok) {
+                        let detail = "";
+                        try {
+                            const errData = await res.json();
+                            detail = errData.error || "";
+                        } catch {
+                            // ignore
+                        }
+                        throw new Error(
+                            detail || "The assistant could not answer your question."
+                        );
+                    }
+
+                    const data = await res.json();
+                    appendMessage("assistant", data.answer || "[No answer returned]");
+                    chatInput.value = "";
+                    setSendingState(false);
+                } catch (err) {
+                    console.error(err);
+                    appendMessage(
+                        "assistant",
+                        "I ran into an error while processing your question. Please try again in a moment."
+                    );
+                    setStatus(
+                        "Error talking to AI backend. Check server/API keys.",
+                        true
+                    );
+                    setSendingState(false);
+                }
+            }
+
+            sendBtn &&
+                sendBtn.addEventListener("click", () => {
+                    sendMessage();
+                });
+
+            chatInput &&
+                chatInput.addEventListener("keydown", (e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        sendMessage();
+                    }
+                });
+
+            // Template suggestions
+            document.querySelectorAll(".chat-suggest").forEach((btn) => {
+                btn.addEventListener("click", () => {
+                    const template = btn.getAttribute("data-template") || "";
+                    chatInput.value = template;
+                    chatInput.focus();
+                });
+            });
+
+            // Initial scroll
+            scrollToBottom();
+        })();
+    </script>
+</body>
+</html>
